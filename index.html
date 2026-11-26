@@ -137,11 +137,10 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
 .login-btn { padding: 14px; border-radius: 12px; border: none; font-size: 15px; font-weight: 600; cursor: pointer; transition: all .15s; }
 .login-btn.vanessa { background: #1D9E75; color: #fff; }
 .login-btn.vanessa:hover { background: #0F6E56; }
-.login-btn.markus { background: #378ADD; color: #fff; }
-.login-btn.markus:hover { background: #1a5fa8; }
+.login-input { width: 100%; padding: 12px 14px; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; box-sizing: border-box; }
+.login-error { color: #c0392b; font-size: 13px; min-height: 18px; margin: 4px 0 0; }
 .user-badge { font-size: 11px; padding: 3px 10px; border-radius: 10px; font-weight: 600; cursor: pointer; }
 .user-badge.vanessa { background: #E6F7F2; color: #0F6E56; }
-.user-badge.markus { background: #E6F1FB; color: #185FA5; }
 </style>
 </head>
 <body>
@@ -149,11 +148,13 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
   <div class="login-card">
     <div style="font-size:40px;margin-bottom:12px;">🥗</div>
     <h2>Ernährungscoaching</h2>
-    <p>Wer bist du?</p>
-    <div class="login-btns">
-      <button class="login-btn vanessa" onclick="setUser('vanessa')">👩 Vanessa</button>
-      <button class="login-btn markus" onclick="setUser('markus')">👨 Markus</button>
-    </div>
+    <p>Bitte anmelden</p>
+    <form class="login-btns" onsubmit="event.preventDefault(); doLogin();">
+      <input class="login-input" id="login-email" type="email" placeholder="E-Mail" autocomplete="username" required>
+      <input class="login-input" id="login-pw" type="password" placeholder="Passwort" autocomplete="current-password" required>
+      <button class="login-btn vanessa" id="login-submit" type="submit">Anmelden</button>
+      <div class="login-error" id="login-error"></div>
+    </form>
   </div>
 </div>
 
@@ -163,7 +164,7 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
     <span class="topbar-sub" id="topbar-sub">Zielgewicht: 65 kg · 1523 kcal/Tag</span>
   </div>
   <div class="topbar-right">
-    <span class="user-badge" id="user-badge" onclick="switchUser()" title="Benutzer wechseln"></span>
+    <span class="user-badge" id="user-badge" onclick="logout()" title="Abmelden"></span>
     <div class="db-status">
       <div class="db-dot" id="db-dot"></div>
       <span id="db-label">Verbinde…</span>
@@ -563,21 +564,57 @@ const SB_URL  = 'https://csncferutyedahhprrgs.supabase.co';
 const SB_KEY  = 'sb_publishable_Rg0V_PrbAfX41QL9txNzsA_ZBzYp9jn';
 const SB_TABLE = 'ec_data';
 
+// ── AUTH (Supabase Login) ─────────────────────────────────────
+const AUTH_STORE = 'ec_session';
+let session = null;
+try { session = JSON.parse(localStorage.getItem(AUTH_STORE) || 'null'); } catch(e) { session = null; }
+
+function storeSession(d) {
+  session = { access_token: d.access_token, refresh_token: d.refresh_token,
+              expires_at: Date.now() + (d.expires_in || 3600) * 1000 };
+  try { localStorage.setItem(AUTH_STORE, JSON.stringify(session)); } catch(e) {}
+}
+
+async function authRequest(grant, body) {
+  const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=${grant}`, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) throw new Error(d.error_description || d.msg || 'Anmeldung fehlgeschlagen');
+  storeSession(d);
+}
+
+async function getToken() {
+  if (!session) throw new Error('nicht angemeldet');
+  if (Date.now() > session.expires_at - 60000) {
+    try { await authRequest('refresh_token', { refresh_token: session.refresh_token }); }
+    catch(e) { showLogin('Sitzung abgelaufen, bitte neu anmelden.'); throw e; }
+  }
+  return session.access_token;
+}
+
+async function authHeaders(extra) {
+  return Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + await getToken() }, extra || {});
+}
+
 async function sbGet(key) {
   const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?key=eq.${encodeURIComponent(key)}&select=value`, {
-    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }
+    headers: await authHeaders()
   });
+  if (!r.ok) throw new Error('Lesefehler ' + r.status);
   const data = await r.json();
   return data && data[0] ? data[0].value : null;
 }
 
 async function sbSet(key, value) {
+  if (!dataLoaded) return false; // nie speichern, wenn vorher nicht sauber geladen wurde
   const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}`, {
     method: 'POST',
-    headers: {
-      apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY,
+    headers: await authHeaders({
       'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates'
-    },
+    }),
     body: JSON.stringify({ key, value, updated_at: new Date().toISOString() })
   });
   return r.ok;
@@ -586,40 +623,6 @@ async function sbSet(key, value) {
 // ── DB STATE ──────────────────────────────────────────────────
 const DEFAULT_SETTINGS = { kcal:1523, p:132, k:105, f:59, ziel:65, mealsWeek:2, mealsWeekend:3 };
 
-const VANESSA_DEFAULT_WEIGHT = [
-  {year:2025, kw:'KW 31', kg:67.4, note:'', date:'2025-07-28'},
-  {year:2025, kw:'KW 32', kg:66.5, note:'', date:'2025-08-04'},
-  {year:2025, kw:'KW 33', kg:66.0, note:'', date:'2025-08-11'},
-  {year:2025, kw:'KW 34', kg:66.0, note:'', date:'2025-08-18'},
-  {year:2025, kw:'KW 35', kg:65.1, note:'', date:'2025-08-25'},
-  {year:2025, kw:'KW 36', kg:64.5, note:'', date:'2025-09-01'},
-  {year:2025, kw:'KW 37', kg:64.1, note:'', date:'2025-09-08'},
-  {year:2025, kw:'KW 38', kg:64.6, note:'', date:'2025-09-15'},
-];
-
-const VANESSA_DEFAULT_MASS = [
-  {year:2025, kw:'KW 13', date:'2025-03-26', brust:98,   taille:80,   bauch:95,   huefte:103, ober:61},
-  {year:2025, kw:'KW 15', date:'2025-04-09', brust:91,   taille:78,   bauch:92.5, huefte:103, ober:61},
-  {year:2025, kw:'KW 31', date:'2025-08-03', brust:94,   taille:80,   bauch:95,   huefte:103, ober:62},
-  {year:2025, kw:'KW 33', date:'2025-08-17', brust:93,   taille:76,   bauch:93,   huefte:102, ober:60},
-  {year:2025, kw:'KW 34', date:'2025-08-22', brust:93,   taille:75,   bauch:92,   huefte:102, ober:60},
-  {year:2025, kw:'KW 35', date:'2025-08-29', brust:92,   taille:73,   bauch:90,   huefte:102, ober:60},
-  {year:2025, kw:'KW 36', date:'2025-09-06', brust:93,   taille:72,   bauch:89,   huefte:100, ober:59},
-  {year:2025, kw:'KW 37', date:'2025-09-12', brust:93,   taille:71,   bauch:87,   huefte:100, ober:59},
-  {year:2025, kw:'KW 38', date:'2025-09-20', brust:95,   taille:71,   bauch:87,   huefte:100, ober:59},
-  {year:2025, kw:'KW 40', date:'2025-10-03', brust:94,   taille:73,   bauch:89,   huefte:99,  ober:58},
-  {year:2025, kw:'KW 42', date:'2025-10-18', brust:96,   taille:74,   bauch:89,   huefte:101, ober:59},
-  {year:2025, kw:'KW 44', date:'2025-10-29', brust:94,   taille:74,   bauch:89,   huefte:99,  ober:59},
-  {year:2025, kw:'KW 45', date:'2025-11-04', brust:93,   taille:74,   bauch:89,   huefte:101, ober:60},
-  {year:2025, kw:'KW 48', date:'2025-11-27', brust:94,   taille:72,   bauch:87,   huefte:100, ober:59},
-  {year:2025, kw:'KW 50', date:'2025-12-12', brust:95,   taille:74,   bauch:89,   huefte:100, ober:59},
-  {year:2025, kw:'KW 52', date:'2025-12-24', brust:95,   taille:73,   bauch:88,   huefte:101, ober:59},
-  {year:2026, kw:'KW 2',  date:'2026-01-06', brust:96,   taille:75,   bauch:93,   huefte:102, ober:60},
-  {year:2026, kw:'KW 7',  date:'2026-02-11', brust:96,   taille:73,   bauch:88,   huefte:101, ober:65},
-  {year:2026, kw:'KW 11', date:'2026-03-11', brust:95,   taille:75,   bauch:92,   huefte:100, ober:59},
-  {year:2026, kw:'KW 12', date:'2026-03-19', brust:94,   taille:74,   bauch:90,   huefte:101, ober:60},
-  {year:2026, kw:'KW 14', date:'2026-04-04', brust:95,   taille:74,   bauch:90,   huefte:103, ober:60},
-];
 
 const DEFAULT_RECIPES = [{
   id: 1, name: 'Yakisoba — Japanische Gebratene Nudeln', portions: 2,
@@ -681,7 +684,8 @@ let db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS
 let nextFoodId = 200;
 let selectedType = null;
 let charts = {};
-let currentUser = null; // 'vanessa' or 'markus'
+let currentUser = 'vanessa'; // einzige Benutzerin; Schlüssel bleiben vanessa_*
+let dataLoaded = false;
 
 // Keys that are personal (per user) vs shared (both users)
 const SHARED_KEYS = ['foods', 'recipes'];
@@ -691,21 +695,44 @@ function userKey(key) {
   return SHARED_KEYS.includes(key) ? key : currentUser + '_' + key;
 }
 
-function setUser(user) {
-  currentUser = user;
-  localStorage.setItem('ec_user', user);
+function enterApp() {
   document.getElementById('login-screen').style.display = 'none';
   const badge = document.getElementById('user-badge');
-  badge.textContent = user === 'vanessa' ? '👩 Vanessa' : '👨 Markus';
-  badge.className = 'user-badge ' + user;
+  badge.textContent = '👩 Vanessa';
+  badge.className = 'user-badge vanessa';
   loadAll();
 }
 
-function switchUser() {
-  if (!confirm('Benutzer wechseln?')) return;
-  currentUser = null;
-  db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[] };
+function showLogin(msg) {
+  dataLoaded = false;
   document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-error').textContent = msg || '';
+}
+
+async function doLogin() {
+  const btn = document.getElementById('login-submit');
+  const err = document.getElementById('login-error');
+  err.textContent = ''; btn.disabled = true; btn.textContent = 'Anmelden…';
+  try {
+    await authRequest('password', {
+      email: document.getElementById('login-email').value.trim(),
+      password: document.getElementById('login-pw').value
+    });
+    document.getElementById('login-pw').value = '';
+    enterApp();
+  } catch(e) {
+    err.textContent = 'E-Mail oder Passwort falsch.';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Anmelden';
+  }
+}
+
+function logout() {
+  if (!confirm('Abmelden?')) return;
+  session = null;
+  try { localStorage.removeItem(AUTH_STORE); } catch(e) {}
+  db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[] };
+  showLogin();
 }
 
 // ── SAVE / LOAD ───────────────────────────────────────────────
@@ -741,19 +768,13 @@ async function loadAll() {
     if (recipes)  db.recipes  = recipes;
     if (!db.foods.length)   db.foods   = JSON.parse(JSON.stringify(DEFAULT_FOODS));
     if (!db.recipes.length) db.recipes = JSON.parse(JSON.stringify(DEFAULT_RECIPES));
-    if (!db.weight.length && currentUser === 'vanessa') {
-      db.weight = JSON.parse(JSON.stringify(VANESSA_DEFAULT_WEIGHT));
-      await sbSet(userKey('weight'), db.weight);
-    }
-    if (!db.mass.length && currentUser === 'vanessa') {
-      db.mass = JSON.parse(JSON.stringify(VANESSA_DEFAULT_MASS));
-      await sbSet(userKey('mass'), db.mass);
-    }
+    dataLoaded = true;
     nextFoodId = db.foods.length ? Math.max(...db.foods.map(f=>f.id)) + 1 : 200;
     const total = db.weight.length + db.mass.length + db.score.length + db.foods.length;
     setDbStatus('ok', total + ' Datensätze geladen');
   } catch(e) {
-    setDbStatus('err', 'Verbindungsfehler');
+    dataLoaded = false;
+    setDbStatus('err', 'Verbindungsfehler – Speichern gesperrt');
     console.error(e);
   }
   renderAll();
@@ -1733,10 +1754,8 @@ async function rcSaveEditedRecipe() {
 }
 
 // ── INIT ──────────────────────────────────────────────────────
-const savedUser = localStorage.getItem('ec_user');
-if (savedUser === 'vanessa' || savedUser === 'markus') {
-  setUser(savedUser);
-}
+try { localStorage.removeItem('ec_user'); } catch(e) {}
+if (session) enterApp(); else showLogin();
 </script>
 </body>
 </html>
