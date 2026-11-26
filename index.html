@@ -188,7 +188,6 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
       <div class="metric"><div class="label">Aktuell</div><div class="value" id="d-current" style="color:#1D9E75;">—</div><div class="sub" id="d-current-kw">—</div></div>
       <div class="metric"><div class="label">Zielgewicht</div><div class="value" id="d-ziel">65,0 kg</div><div class="sub">Ziel</div></div>
       <div class="metric"><div class="label">Verlust gesamt</div><div class="value" id="d-loss">—</div><div class="sub">seit Start</div></div>
-      <div class="metric"><div class="label">Ø Score</div><div class="value" id="d-score">—</div><div class="sub">alle Wochen</div></div>
       <div class="metric"><div class="label">Datensätze</div><div class="value" id="d-entries">—</div><div class="sub">gespeichert</div></div>
     </div>
     <div class="card"><h3>Gewichtsverlauf</h3>
@@ -208,9 +207,6 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
       </div>
       <div style="position:relative;height:200px;"><canvas id="massChart"></canvas></div>
     </div>
-    <div class="card"><h3>Lifestyle-Score</h3>
-      <div style="position:relative;height:180px;"><canvas id="scoreChart"></canvas></div>
-    </div>
   </div>
 
   <!-- TRACKING -->
@@ -219,7 +215,6 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
       <button class="tab-btn active" onclick="showSub('sub-eingabe',this)">＋ Neu</button>
       <button class="tab-btn" onclick="showSub('sub-gewicht',this)">⚖️ Gewicht</button>
       <button class="tab-btn" onclick="showSub('sub-masse',this)">📐 Maße</button>
-      <button class="tab-btn" onclick="showSub('sub-score',this)">⭐ Score</button>
     </div>
     <div id="sub-eingabe" class="subsection active">
       <div class="add-form">
@@ -239,14 +234,6 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
           <div class="form-field"><label>Bauch</label><input type="number" id="m-bauch" placeholder="80" step="0.1" /></div>
           <div class="form-field"><label>Hüfte</label><input type="number" id="m-huefte" placeholder="96" step="0.1" /></div>
           <div class="form-field"><label>Oberschenkel</label><input type="number" id="m-ober" placeholder="58" step="0.1" /></div>
-        </div>
-        <div style="margin-top:14px;margin-bottom:6px;font-size:12px;font-weight:600;color:#555;">⭐ Lifestyle-Score (1–10)</div>
-        <div class="score-row">
-          <div class="score-cell"><label>Ernährung</label><input type="number" id="s-ern" min="1" max="10" placeholder="8" /></div>
-          <div class="score-cell"><label>Training</label><input type="number" id="s-tra" min="1" max="10" placeholder="5" /></div>
-          <div class="score-cell"><label>Schlaf</label><input type="number" id="s-sch" min="1" max="10" placeholder="7" /></div>
-          <div class="score-cell"><label>Stress</label><input type="number" id="s-str" min="1" max="10" placeholder="6" /></div>
-          <div class="score-cell"><label>Motivation</label><input type="number" id="s-mot" min="1" max="10" placeholder="8" /></div>
         </div>
         <div style="margin-top:16px;"><button class="add-btn" onclick="addAllEntries()">💾 Alles speichern</button></div>
       </div>
@@ -276,15 +263,6 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
         </table>
       </div>
     </div>
-    <div id="sub-score" class="subsection">
-      <div class="card"><h3>Lifestyle-Score Verlauf</h3>
-        <div style="position:relative;height:200px;margin-bottom:1rem;"><canvas id="scoreChart2"></canvas></div>
-        <table class="entry-table">
-          <thead><tr><th>Jahr</th><th>Woche</th><th>Ernähr.</th><th>Training</th><th>Schlaf</th><th>Stress</th><th>Motiv.</th><th>Ø</th><th></th></tr></thead>
-          <tbody id="score-tbody"></tbody>
-        </table>
-      </div>
-    </div>
   </div>
 
   <!-- MAKROS -->
@@ -292,7 +270,7 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
     <div class="add-form" style="margin-bottom:1rem;">
       <h3>⚙️ Zielwerte anpassen</h3>
       <div class="form-grid" style="margin-bottom:12px;">
-        <div class="form-field"><label>Kalorien / Tag (kcal)</label><input type="number" id="set-kcal" placeholder="1523" min="500" /></div>
+        <div class="form-field"><label>Kalorien / Tag (kcal) – berechnet</label><input type="number" id="set-kcal" readonly tabindex="-1" style="background:#f0f0ea;color:#555;" /></div>
         <div class="form-field"><label>Protein (g)</label><input type="number" id="set-p" placeholder="132" min="0" /></div>
         <div class="form-field"><label>Kohlenhydrate (g)</label><input type="number" id="set-k" placeholder="105" min="0" /></div>
         <div class="form-field"><label>Fett (g)</label><input type="number" id="set-f" placeholder="59" min="0" /></div>
@@ -746,7 +724,7 @@ async function save(key) {
   const val = key === 'settings' ? db.settings : db[key];
   const ok = await sbSet(userKey(key), val);
   if (ok) {
-    const total = db.weight.length + db.mass.length + db.score.length + db.foods.length;
+    const total = db.weight.length + db.mass.length + db.foods.length;
     setDbStatus('ok', total + ' Datensätze gespeichert');
   } else {
     setDbStatus('err', 'Speicherfehler');
@@ -765,12 +743,13 @@ async function loadAll() {
     if (score)    db.score    = score;
     if (foods)    db.foods    = foods;
     if (settings) db.settings = {...DEFAULT_SETTINGS, ...settings};
+    db.settings.kcal = calcKcal(db.settings.p, db.settings.k, db.settings.f);
     if (recipes)  db.recipes  = recipes;
     if (!db.foods.length)   db.foods   = JSON.parse(JSON.stringify(DEFAULT_FOODS));
     if (!db.recipes.length) db.recipes = JSON.parse(JSON.stringify(DEFAULT_RECIPES));
     dataLoaded = true;
     nextFoodId = db.foods.length ? Math.max(...db.foods.map(f=>f.id)) + 1 : 200;
-    const total = db.weight.length + db.mass.length + db.score.length + db.foods.length;
+    const total = db.weight.length + db.mass.length + db.foods.length;
     setDbStatus('ok', total + ' Datensätze geladen');
   } catch(e) {
     dataLoaded = false;
@@ -850,9 +829,7 @@ function updateDashboard() {
     if(first)document.getElementById('d-loss').textContent=(first.kg-last.kg>0?'↓ ':'')+Math.abs(first.kg-last.kg).toFixed(1)+' kg';
   }
   document.getElementById('d-ziel').textContent=db.settings.ziel+' kg';
-  const scores=db.score.map(s=>s.avg).filter(x=>x!=null);
-  if(scores.length) document.getElementById('d-score').textContent=avg(scores).toFixed(1)+' / 10';
-  document.getElementById('d-entries').textContent=db.weight.length+db.mass.length+db.score.length+db.foods.length;
+  document.getElementById('d-entries').textContent=db.weight.length+db.mass.length+db.foods.length;
   rebuildChart('weightChart',buildWeightCfg());
   rebuildChart('massChart',buildMassCfg());
   rebuildChart('scoreChart',buildScoreCfg());
@@ -931,24 +908,14 @@ async function addAllEntries() {
     if(mi>=0)db.mass[mi]=mrow;else db.mass.push(mrow);
     await save('mass');saved.push('Maße');
   }
-  const ern=parseInt(document.getElementById('s-ern').value)||null;
-  const tra=parseInt(document.getElementById('s-tra').value)||null;
-  const sch=parseInt(document.getElementById('s-sch').value)||null;
-  const str=parseInt(document.getElementById('s-str').value)||null;
-  const mot=parseInt(document.getElementById('s-mot').value)||null;
-  if(ern||tra||sch||str||mot){
-    const srow={year,kw,ern,tra,sch,str,mot,avg:avg([ern,tra,sch,str,mot]),date:dateVal};
-    const si=db.score.findIndex(r=>(r.year||0)===year&&r.kw===kw);
-    if(si>=0)db.score[si]=srow;else db.score.push(srow);
-    await save('score');saved.push('Score');
-  }
   if(!saved.length){showToast('Bitte mindestens einen Wert eingeben');return;}
-  ['w-date','w-kg','w-note','m-brust','m-taille','m-bauch','m-huefte','m-ober','s-ern','s-tra','s-sch','s-str','s-mot'].forEach(id=>document.getElementById(id).value='');
+  ['w-date','w-kg','w-note','m-brust','m-taille','m-bauch','m-huefte','m-ober'].forEach(id=>document.getElementById(id).value='');
   renderWeightTable();renderMassTable();renderScoreTable();updateDashboard();
   showToast(year+' '+kw+' gespeichert: '+saved.join(', ')+' ✓');
 }
 
-async function deleteWeight(year,kw){db.weight=db.weight.filter(r=>!((r.year||0)===year&&r.kw===kw));await save('weight');renderWeightTable();updateDashboard();showToast('Eintrag entfernt');}
+function wMatch(r,year,kw,date){return (r.year||0)===year&&r.kw===kw&&(date===undefined||(r.date||'')===date);}
+async function deleteWeight(year,kw,date){db.weight=db.weight.filter(r=>!wMatch(r,year,kw,date));await save('weight');renderWeightTable();updateDashboard();showToast('Eintrag entfernt');}
 async function deleteMass(year,kw){db.mass=db.mass.filter(r=>!((r.year||0)===year&&r.kw===kw));await save('mass');renderMassTable();updateDashboard();}
 async function deleteScore(year,kw){db.score=db.score.filter(r=>!((r.year||0)===year&&r.kw===kw));await save('score');renderScoreTable();updateDashboard();}
 
@@ -958,7 +925,7 @@ function renderWeightTable() {
   document.getElementById('weight-tbody').innerHTML=rows.map((r,i)=>{
     const prev=i>0?rows[i-1].kg:null;
     const dl=r.date?new Date(r.date).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'—';
-    return `<tr><td style="color:#888;font-size:12px;">${dl}</td><td style="color:#aaa;font-size:12px;">${r.year||''}</td><td style="font-weight:600;">${r.kw}</td><td>${fmt(r.kg)} kg${delta(r.kg,prev)}</td><td>${r.note?`<span class="note-tag">${r.note}</span>`:''}</td><td style="white-space:nowrap;"><button class="edit-row" onclick="editWeight(${r.year||0},'${r.kw}')" title="Bearbeiten">✏️</button><button class="del-row" onclick="deleteWeight(${r.year||0},'${r.kw}')">🗑</button></td></tr>`;
+    return `<tr><td style="color:#888;font-size:12px;">${dl}</td><td style="color:#aaa;font-size:12px;">${r.year||''}</td><td style="font-weight:600;">${r.kw}</td><td>${fmt(r.kg)} kg${delta(r.kg,prev)}</td><td>${r.note?`<span class="note-tag">${r.note}</span>`:''}</td><td style="white-space:nowrap;"><button class="edit-row" onclick="editWeight(${r.year||0},'${r.kw}','${r.date||''}')" title="Bearbeiten">✏️</button><button class="del-row" onclick="deleteWeight(${r.year||0},'${r.kw}','${r.date||''}')">🗑</button></td></tr>`;
   }).join('');
   rebuildChart('weightChart2',buildWeightCfg());
 }
@@ -973,6 +940,7 @@ function renderMassTable() {
   rebuildChart('massChart2',buildMassCfg());
 }
 function renderScoreTable() {
+  if(!document.getElementById('score-tbody')) return; // Lifestyle-Score entfernt
   const rows=sortKw(db.score);
   document.getElementById('score-tbody').innerHTML=rows.map(r=>{
     const c=r.avg>=6.5?'#1D9E75':r.avg>=5.5?'#EF9F27':'#D85A30';
@@ -985,13 +953,13 @@ function renderScoreTable() {
 let editState=null;
 function openEditModal(title,bodyHtml,state){editState=state;document.getElementById('edit-modal-title').textContent=title;document.getElementById('edit-modal-body').innerHTML=bodyHtml;document.getElementById('edit-modal').classList.add('show');}
 function closeEditModal(){document.getElementById('edit-modal').classList.remove('show');editState=null;}
-function editWeight(year,kw){
-  const r=db.weight.find(r=>(r.year||0)===year&&r.kw===kw);if(!r)return;
+function editWeight(year,kw,date){
+  const r=db.weight.find(r=>wMatch(r,year,kw,date));if(!r)return;
   openEditModal(`Gewicht — ${year} ${kw}`,`<div class="modal-grid">
     <div class="form-field"><label>Datum</label><input id="e-date" type="date" value="${r.date||''}" /></div>
     <div class="form-field"><label>Gewicht (kg)</label><input id="e-kg" type="number" step="0.1" value="${r.kg||''}" /></div>
     <div class="form-field"><label>Notiz</label><input id="e-note" type="text" value="${r.note||''}" /></div>
-  </div>`,{type:'weight',origYear:year,origKw:kw});
+  </div>`,{type:'weight',origYear:year,origKw:kw,origDate:date});
 }
 function editMass(year,kw){
   const r=db.mass.find(r=>(r.year||0)===year&&r.kw===kw);if(!r)return;
@@ -1022,7 +990,7 @@ async function saveEdit(){
   if(editState.type==='weight'){
     const kg=parseFloat(document.getElementById('e-kg').value)||null;
     const note=document.getElementById('e-note').value.trim();
-    db.weight=db.weight.filter(r=>!((r.year||0)===editState.origYear&&r.kw===editState.origKw));
+    db.weight=db.weight.filter(r=>!wMatch(r,editState.origYear,editState.origKw,editState.origDate));
     db.weight.push({year:ny,kw:nk,kg,note,date:dateVal});
     await save('weight');renderWeightTable();updateDashboard();
   } else if(editState.type==='mass'){
@@ -1048,17 +1016,25 @@ async function saveEdit(){
 }
 
 // ── MAKROS ────────────────────────────────────────────────────
+// Kalorien werden immer aus den Makros berechnet (gleiche Faktoren wie im Rest der App)
+function calcKcal(p,k,f){ return Math.round((p||0)*4.1 + (k||0)*4.1 + (f||0)*9.3); }
+function previewKcal(){
+  const v=id=>parseFloat(document.getElementById(id).value)||0;
+  document.getElementById('set-kcal').value=calcKcal(v('set-p'),v('set-k'),v('set-f'));
+}
 async function saveSettings(){
   const s=db.settings;
-  s.kcal=parseFloat(document.getElementById('set-kcal').value)||s.kcal;
-  s.p=parseFloat(document.getElementById('set-p').value)||s.p;
-  s.k=parseFloat(document.getElementById('set-k').value)||s.k;
-  s.f=parseFloat(document.getElementById('set-f').value)||s.f;
-  s.ziel=parseFloat(document.getElementById('set-ziel').value)||s.ziel;
+  const num=id=>{const v=parseFloat(document.getElementById(id).value);return isNaN(v)?null:v;};
+  s.p=num('set-p')??s.p;
+  s.k=num('set-k')??s.k;
+  s.f=num('set-f')??s.f;
+  s.kcal=calcKcal(s.p,s.k,s.f);
+  s.ziel=num('set-ziel')??s.ziel;
   await save('settings');renderMacros();updateDashboard();showToast('Zielwerte gespeichert ✓');
 }
 function renderMacros(){
   const s=db.settings;
+  s.kcal=calcKcal(s.p,s.k,s.f);
   const tot=s.p*4.1+s.k*4.1+s.f*9.3;
   const pP=tot?Math.round(s.p*4.1/tot*100):0, pK=tot?Math.round(s.k*4.1/tot*100):0, pF=tot?Math.round(s.f*9.3/tot*100):0;
   document.getElementById('m-kcal-val').textContent=s.kcal;
@@ -1084,6 +1060,7 @@ function validateFoodForm(){
   document.getElementById('form-hint').textContent=ok?'':'Gruppe, Name und Kalorien ausfüllen';
 }
 ['f-name','f-kcal','f-p','f-k','f-f','f-g'].forEach(id=>document.getElementById(id).addEventListener('input',validateFoodForm));
+['set-p','set-k','set-f'].forEach(id=>document.getElementById(id).addEventListener('input',previewKcal));
 async function addFood(){
   const name=document.getElementById('f-name').value.trim();
   const item={id:nextFoodId++,name,kcal:parseFloat(document.getElementById('f-kcal').value)||0,
