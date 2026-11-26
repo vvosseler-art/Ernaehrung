@@ -179,6 +179,7 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
     <button onclick="showTab('makros',this)">🥦 Makros</button>
     <button onclick="showTab('lebensmittel',this)">📋 Lebensmittel</button>
     <button onclick="showTab('rezepte',this)">🍳 Rezepte</button>
+    <button onclick="showTab('training',this)">🏋️ Training</button>
   </div>
 
   <!-- DASHBOARD -->
@@ -309,6 +310,48 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
     </div>
   </div>
 
+  <!-- TRAINING -->
+  <div id="training" class="section">
+    <div class="add-form" id="wo-form-card">
+      <h3 id="wo-form-title">＋ Workout eintragen</h3>
+      <div style="background:#f0f0ea;border-radius:10px;padding:10px 12px;margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px;">📷 Aus Suunto-Screenshot auslesen</div>
+        <div style="font-size:11px;color:#888;margin-bottom:8px;">Ein oder mehrere Screenshots wählen (Übersicht + Statistiken). Die Werte werden ins Formular eingetragen – das Bild wird nicht gespeichert. Bitte vor dem Speichern kurz prüfen.</div>
+        <input type="file" id="wo-ocr-input" accept="image/*" multiple onchange="woReadScreenshots(this)" style="font-size:14px;max-width:100%;" />
+        <div id="wo-ocr-status" style="font-size:12px;color:#555;margin-top:6px;"></div>
+      </div>
+      <div class="form-grid">
+        <div class="form-field"><label>Datum</label><input type="date" id="wo-date" /></div>
+        <div class="form-field"><label>Uhrzeit</label><input type="time" id="wo-time" /></div>
+        <div class="form-field"><label>Art</label>
+          <select id="wo-type" style="font-size:16px;padding:8px 10px;border:0.5px solid #d0d0c8;border-radius:8px;background:#fff;width:100%;">
+            <option>CrossFit</option><option>Strength</option><option>Weightlifting</option><option>Endurance</option><option>Laufen</option><option>Radfahren</option><option>Sonstiges</option>
+          </select></div>
+        <div class="form-field"><label>Kurs / WOD</label><input type="text" id="wo-kurs" placeholder="z.B. Mo 17:15 Strength" /></div>
+        <div class="form-field"><label>Dauer (min)</label><input type="number" id="wo-dauer" min="0" placeholder="60" /></div>
+        <div class="form-field"><label>Kalorien (kcal)</label><input type="number" id="wo-kcal" min="0" placeholder="400" /></div>
+        <div class="form-field"><label>Ø-Puls</label><input type="number" id="wo-puls-avg" min="0" placeholder="135" /></div>
+        <div class="form-field"><label>Max-Puls</label><input type="number" id="wo-puls-max" min="0" placeholder="175" /></div>
+        <div class="form-field"><label>PTE</label><input type="number" id="wo-pte" min="0" max="5" step="0.1" placeholder="3.0" /></div>
+        <div class="form-field"><label>Erholung (h)</label><input type="number" id="wo-erholung" min="0" step="1" placeholder="24" /></div>
+      </div>
+      <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:6px;">Übungen</div>
+      <div id="wo-ex-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+      <button class="btn-sm" onclick="woAddExercise()" style="margin-bottom:14px;">＋ Übung</button>
+      <div class="form-field" style="margin-bottom:12px;"><label>Notizen</label>
+        <textarea id="wo-notizen" rows="3" placeholder="Gefühl, Skalierung, Besonderheiten…" style="font-size:16px;padding:8px 10px;border:0.5px solid #d0d0c8;border-radius:8px;font-family:inherit;width:100%;"></textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="add-btn" id="wo-save-btn" onclick="saveWorkout()">💾 Speichern</button>
+        <button class="btn-sm" id="wo-cancel-btn" onclick="woResetForm()" style="display:none;">Abbrechen</button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:1rem;flex-wrap:wrap;">
+      <div style="font-size:16px;font-weight:600;">Trainingsprotokoll</div>
+      <span class="hint" id="wo-count" style="font-size:12px;color:#888;"></span>
+    </div>
+    <div id="wo-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+
   <!-- LEBENSMITTEL -->
   <div id="lebensmittel" class="section">
     <div class="add-form">
@@ -391,6 +434,10 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
       <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px;">
         <div>
           <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">Für welche Tage?</div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <button id="plan-rest-btn" class="type-btn selected-protein" onclick="planSetTraining(false)" style="flex:1;min-width:100px;">😴 Ruhetag</button>
+            <button id="plan-train-btn" class="type-btn" onclick="planSetTraining(true)" style="flex:1;min-width:100px;">🏋️ Trainingstag</button>
+          </div>
           <div style="display:flex;gap:8px;">
             <button id="plan-meal-2" class="type-btn selected-protein" onclick="planSetMeal('2',this)" style="flex:1;min-width:100px;"><span id="plan-2-title">Mo–Fr</span><br><span style="font-size:10px;font-weight:400;" id="plan-2-label"></span></button>
             <button id="plan-meal-3" class="type-btn" onclick="planSetMeal('3',this)" style="flex:1;min-width:100px;"><span id="plan-3-title">Sa/So</span><br><span style="font-size:10px;font-weight:400;" id="plan-3-label"></span></button>
@@ -609,6 +656,14 @@ async function sbGet(key) {
   return data && data[0] ? data[0].value : null;
 }
 
+async function sbDelete(key) {
+  if (!dataLoaded) return false;
+  const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}?key=eq.${encodeURIComponent(key)}`, {
+    method: 'DELETE', headers: await authHeaders()
+  });
+  return r.ok;
+}
+
 async function sbSet(key, value) {
   if (!dataLoaded) return false; // nie speichern, wenn vorher nicht sauber geladen wurde
   const r = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}`, {
@@ -681,7 +736,7 @@ const DEFAULT_FOODS = [
   {id:18,name:'Banane',kcal:93,p:1,k:20,f:0,g:200,type:'kh'}
 ];
 
-let db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[], fixed:[] };
+let db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[], fixed:[], workouts:[] };
 let nextFoodId = 200;
 let selectedType = null;
 let charts = {};
@@ -690,7 +745,7 @@ let dataLoaded = false;
 
 // Keys that are personal (per user) vs shared (both users)
 const SHARED_KEYS = ['foods', 'recipes'];
-const PERSONAL_KEYS = ['weight', 'mass', 'score', 'settings', 'fixed'];
+const PERSONAL_KEYS = ['weight', 'mass', 'score', 'settings', 'fixed', 'workouts'];
 
 function userKey(key) {
   return SHARED_KEYS.includes(key) ? key : currentUser + '_' + key;
@@ -732,7 +787,7 @@ function logout() {
   if (!confirm('Abmelden?')) return;
   session = null;
   try { localStorage.removeItem(AUTH_STORE); } catch(e) {}
-  db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[], fixed:[] };
+  db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[], fixed:[], workouts:[] };
   showLogin();
 }
 
@@ -757,10 +812,10 @@ async function save(key) {
 async function loadAll() {
   setDbStatus('saving', 'Lade Daten…');
   try {
-    const [weight, mass, score, foods, settings, recipes, fixed] = await Promise.all([
+    const [weight, mass, score, foods, settings, recipes, fixed, workouts] = await Promise.all([
       sbGet(userKey('weight')), sbGet(userKey('mass')), sbGet(userKey('score')),
       sbGet(userKey('foods')), sbGet(userKey('settings')), sbGet(userKey('recipes')),
-      sbGet(userKey('fixed'))
+      sbGet(userKey('fixed')), sbGet(userKey('workouts'))
     ]);
     if (weight)   db.weight   = weight;
     if (mass)     db.mass     = mass;
@@ -770,6 +825,8 @@ async function loadAll() {
     db.settings.kcal = calcKcal(db.settings.p, db.settings.k, db.settings.f);
     if (recipes)  db.recipes  = recipes;
     if (Array.isArray(fixed)) db.fixed = fixed;
+    if (Array.isArray(workouts)) db.workouts = workouts;
+    woEnsureIds();
     if (!db.foods.length)   db.foods   = JSON.parse(JSON.stringify(DEFAULT_FOODS));
     if (!db.recipes.length) db.recipes = JSON.parse(JSON.stringify(DEFAULT_RECIPES));
     dataLoaded = true;
@@ -792,6 +849,7 @@ function renderAll() {
   renderFoods();
   renderMacros();
   renderFixed();
+  renderWorkouts();
   renderSavedRecipes();
   rcPopulateFoodSelect();
   rcRenderIngredients();
@@ -1368,12 +1426,16 @@ function fixedTotals(dayType){
   });
   return t;
 }
-function mealTargets(dayType){
+// Trainingstag: mehr KH, dafür weniger Fett – Kalorien bleiben gleich.
+const TRAIN_KH_SHIFT=20; // g KH mehr am Trainingstag
+const TRAIN_F_SHIFT=TRAIN_KH_SHIFT*4.1/9.3; // ≈ 8,8 g Fett weniger
+function mealTargets(dayType, training){
   const s=db.settings;
   const n=dayType==='saso'?(parseInt(s.mealsWeekend)||3):(parseInt(s.mealsWeek)||2);
   const fx=fixedTotals(dayType);
-  const p=(s.p-fx.p)/n, k=(s.k-fx.k)/n, f=(s.f-fx.f)/n;
-  return{kcal:calcKcal(s.p,s.k,s.f)/n-fx.kcal/n,p,k,f,meals:n,fixed:fx};
+  const dayK=s.k+(training?TRAIN_KH_SHIFT:0), dayF=s.f-(training?TRAIN_F_SHIFT:0);
+  const p=(s.p-fx.p)/n, k=(dayK-fx.k)/n, f=(dayF-fx.f)/n;
+  return{kcal:calcKcal(s.p,s.k,s.f)/n-fx.kcal/n,p,k,f,meals:n,fixed:fx,training:!!training};
 }
 function renderFixed(){
   const sel=document.getElementById('fixed-food');
@@ -1402,10 +1464,12 @@ function renderFixed(){
       const t=mealTargets(dt);
       const warn=(t.kcal<=0||t.p<0||t.k<0||t.f<0)?'<div style="font-size:11px;color:#D85A30;">Achtung: feste Lebensmittel übersteigen dein Tagesziel.</div>':'';
       const fxTxt=t.fixed.kcal>0?`Fest: ${t.fixed.kcal.toFixed(0)} kcal · P:${t.fixed.p.toFixed(0)}g`:'Keine festen Lebensmittel';
+      const tr=mealTargets(dt,true);
       return`<div style="padding:10px;background:#f0f0ea;border-radius:8px;">
         <div style="font-size:13px;font-weight:600;">${label} · ${t.meals} Mahlzeiten</div>
         <div style="font-size:14px;margin-top:2px;"><b>${t.kcal.toFixed(0)} kcal</b> · <span style="color:#185FA5;">P ${t.p.toFixed(1)} g</span> · <span style="color:#854F0B;">KH ${t.k.toFixed(1)} g</span> · <span style="color:#993C1D;">F ${t.f.toFixed(1)} g</span></div>
-        <div style="font-size:11px;color:#888;">${fxTxt}</div>${warn}</div>`;
+        <div style="font-size:11px;color:#888;">${fxTxt}</div>
+        <div style="font-size:11px;color:#854F0B;margin-top:2px;">Trainingstag: KH ${tr.k.toFixed(1)} g · F ${tr.f.toFixed(1)} g (gleiche kcal)</div>${warn}</div>`;
     }).join('');
   }
 }
@@ -1430,13 +1494,308 @@ async function deleteFixed(idx){
   renderFixed();planInit();showToast('Entfernt');
 }
 
+// ── TRAINING ─────────────────────────────────────────────────
+// Workouts liegen in vanessa_workouts. Screenshots werden nur ausgelesen, nicht gespeichert.
+let woEditId=null, woExercises=[];
+function woEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function woToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function woIsTrainingToday(){const t=woToday();return (db.workouts||[]).some(w=>w.date===t);}
+function woEnsureIds(){
+  const used=new Set();
+  (db.workouts||[]).forEach((w,i)=>{
+    if(!w.id||used.has(w.id)){
+      let id=(Date.parse((w.date||'2000-01-01')+'T'+(w.time||'00:00'))||Date.now())+i;
+      while(used.has(id))id++;
+      w.id=id;
+    }
+    used.add(w.id);
+  });
+}
+function woNum(id){const v=parseFloat(document.getElementById(id).value);return isNaN(v)?null:v;}
+function woRenderExercises(){
+  const el=document.getElementById('wo-ex-list');if(!el)return;
+  el.innerHTML=woExercises.length?woExercises.map((e,i)=>`
+    <div style="display:grid;grid-template-columns:2fr repeat(4,1fr) auto;gap:4px;align-items:center;">
+      <input type="text" placeholder="Übung" value="${woEsc(e.name)}" onchange="woExercises[${i}].name=this.value" style="font-size:14px;padding:6px 8px;border:0.5px solid #d0d0c8;border-radius:6px;min-width:0;" />
+      <input type="number" placeholder="Sätze" value="${e.saetze??''}" onchange="woExercises[${i}].saetze=this.value===''?null:+this.value" style="font-size:14px;padding:6px;border:0.5px solid #d0d0c8;border-radius:6px;min-width:0;" />
+      <input type="text" placeholder="Wdh" value="${woEsc(e.wdh??'')}" onchange="woExercises[${i}].wdh=this.value" style="font-size:14px;padding:6px;border:0.5px solid #d0d0c8;border-radius:6px;min-width:0;" />
+      <input type="number" placeholder="kg" step="0.5" value="${e.kg??''}" onchange="woExercises[${i}].kg=this.value===''?null:+this.value" style="font-size:14px;padding:6px;border:0.5px solid #d0d0c8;border-radius:6px;min-width:0;" />
+      <input type="number" placeholder="RPE" step="0.5" value="${e.rpe??''}" onchange="woExercises[${i}].rpe=this.value===''?null:+this.value" style="font-size:14px;padding:6px;border:0.5px solid #d0d0c8;border-radius:6px;min-width:0;" />
+      <button class="del-row" onclick="woExercises.splice(${i},1);woRenderExercises()">✕</button>
+    </div>`).join(''):'<div style="font-size:12px;color:#aaa;">Noch keine Übungen.</div>';
+}
+function woAddExercise(){woExercises.push({name:'',saetze:null,wdh:'',kg:null,rpe:null,notiz:''});woRenderExercises();}
+function woResetForm(){
+  woEditId=null;woExercises=[];
+  ['wo-time','wo-kurs','wo-dauer','wo-kcal','wo-puls-avg','wo-puls-max','wo-pte','wo-erholung','wo-notizen','wo-ocr-input'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  woClearMarks();const st=document.getElementById('wo-ocr-status');if(st)st.textContent='';
+  document.getElementById('wo-date').value=woToday();
+  document.getElementById('wo-type').value='CrossFit';
+  document.getElementById('wo-form-title').textContent='＋ Workout eintragen';
+  document.getElementById('wo-cancel-btn').style.display='none';
+  woRenderExercises();
+}
+async function saveWorkout(){
+  const date=document.getElementById('wo-date').value;
+  if(!date){showToast('Bitte Datum wählen');return;}
+  if(!dataLoaded){showToast('Daten nicht geladen – Speichern gesperrt');return;}
+  const btn=document.getElementById('wo-save-btn');btn.disabled=true;
+  try{
+    const existing=woEditId?db.workouts.find(w=>w.id===woEditId):null;
+    const id=existing?existing.id:Date.now();
+    const typeSel=document.getElementById('wo-type').value;
+    const w=Object.assign({},existing||{},{
+      id,date,time:document.getElementById('wo-time').value||'',
+      type:typeSel,kurs:document.getElementById('wo-kurs').value.trim()||null,
+      dauer_min:woNum('wo-dauer'),kcal:woNum('wo-kcal'),
+      puls_avg:woNum('wo-puls-avg'),puls_max:woNum('wo-puls-max'),
+      pte:woNum('wo-pte'),erholung_h:woNum('wo-erholung'),
+      uebungen:woExercises.filter(e=>(e.name||'').trim()).map(e=>({...e,name:e.name.trim()})),
+      notizen:document.getElementById('wo-notizen').value.trim()
+    });
+    if(existing){db.workouts[db.workouts.indexOf(existing)]=w;}else{db.workouts.push(w);}
+    await save('workouts');
+    woResetForm();renderWorkouts();planInit();
+    showToast(existing?'Workout aktualisiert ✓':'Workout gespeichert ✓');
+  }finally{btn.disabled=false;}
+}
+function editWorkout(id){
+  const w=db.workouts.find(x=>x.id===id);if(!w)return;
+  woEditId=id;woClearMarks();document.getElementById('wo-ocr-status').textContent='';
+  const set=(el,v)=>{document.getElementById(el).value=(v===null||v===undefined)?'':v;};
+  set('wo-date',w.date);set('wo-time',w.time);set('wo-kurs',w.kurs);set('wo-dauer',w.dauer_min);set('wo-kcal',w.kcal);
+  set('wo-puls-avg',w.puls_avg);set('wo-puls-max',w.puls_max);set('wo-pte',w.pte);set('wo-erholung',w.erholung_h);set('wo-notizen',w.notizen);
+  const sel=document.getElementById('wo-type');
+  if(w.type&&![...sel.options].some(o=>o.value===w.type)){const o=document.createElement('option');o.textContent=w.type;sel.appendChild(o);}
+  sel.value=w.type||'Sonstiges';
+  woExercises=(w.uebungen||[]).map(e=>({...e}));woRenderExercises();
+  document.getElementById('wo-form-title').textContent='✏️ Workout bearbeiten';
+  document.getElementById('wo-cancel-btn').style.display='flex';
+  document.getElementById('wo-form-card').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function deleteWorkout(id){
+  const w=db.workouts.find(x=>x.id===id);if(!w)return;
+  const label=(w.type||'Workout')+' vom '+(w.date?w.date.split('-').reverse().join('.'):'');
+  if(!confirm('"'+label+'" wirklich löschen?'))return;
+  db.workouts=db.workouts.filter(x=>x.id!==id);
+  await save('workouts');
+  if(w.img){await sbDelete(w.img);}
+  if(woEditId===id)woResetForm();
+  renderWorkouts();planInit();showToast('Workout gelöscht');
+}
+function renderWorkouts(){
+  const list=document.getElementById('wo-list');if(!list)return;
+  const dateEl=document.getElementById('wo-date');if(dateEl&&!dateEl.value)dateEl.value=woToday();
+  if(!woEditId)woRenderExercises();
+  const items=[...(db.workouts||[])].sort((a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||'')));
+  document.getElementById('wo-count').textContent=items.length+' Einträge';
+  if(!items.length){list.innerHTML='<div style="font-size:13px;color:#aaa;">Noch keine Workouts eingetragen.</div>';return;}
+  const wd=['So','Mo','Di','Mi','Do','Fr','Sa'];
+  list.innerHTML=items.map(w=>{
+    const d=w.date?new Date(w.date+'T12:00'):null;
+    const dTxt=d?wd[d.getDay()]+' '+w.date.split('-').reverse().join('.'):'';
+    const stats=[w.dauer_min!=null?w.dauer_min+' min':null,w.kcal!=null?w.kcal+' kcal':null,
+      w.puls_avg!=null?'Ø '+w.puls_avg+(w.puls_max!=null?' / max '+w.puls_max:'')+' bpm':null,
+      w.pte!=null?'PTE '+w.pte:null,w.erholung_h!=null?'Erholung '+w.erholung_h+' h':null].filter(Boolean).join(' · ');
+    const ex=(w.uebungen||[]).map(e=>{
+      const parts=[e.saetze!=null&&e.saetze!==''?e.saetze+'×'+(e.wdh||''):(e.wdh||''),e.kg!=null&&e.kg!==''?e.kg+' kg':'',e.rpe!=null&&e.rpe!==''?'RPE '+e.rpe:''].filter(Boolean).join(' · ');
+      return`<div style="font-size:12px;"><b>${woEsc(e.name)}</b>${parts?' – '+woEsc(parts):''}</div>`;}).join('');
+    return`<div class="card" style="margin-bottom:0;padding:12px 14px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+        <div style="min-width:0;"><div style="font-size:15px;font-weight:600;">${woEsc(w.type||'Workout')}${w.kurs?' <span style="font-weight:400;color:#888;font-size:13px;">· '+woEsc(w.kurs)+'</span>':''}</div>
+        <div style="font-size:12px;color:#888;">${dTxt}${w.time?' · '+woEsc(w.time):''}</div></div>
+        <div style="display:flex;gap:2px;flex-shrink:0;">
+          <button class="edit-row" onclick="editWorkout(${w.id})" title="Bearbeiten">✏️</button>
+          <button class="del-row" onclick="deleteWorkout(${w.id})" title="Löschen">✕</button>
+        </div>
+      </div>
+      ${stats?`<div style="font-size:12px;color:#555;margin-top:6px;">${woEsc(stats)}</div>`:''}
+      ${ex?`<div style="margin-top:6px;display:flex;flex-direction:column;gap:2px;">${ex}</div>`:''}
+      ${w.notizen?`<div style="font-size:12px;color:#888;margin-top:6px;white-space:pre-wrap;">${woEsc(w.notizen)}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── SUUNTO-SCREENSHOT AUSLESEN (Parser) ──
+function suuntoCells(lines,width){
+  // Zeilen in Zellen zerlegen (große Lücken), Zellen der linken/rechten Spalte zuordnen
+  const cells=[];
+  (lines||[]).forEach(l=>{
+    const ws=(l.words||[]).filter(w=>w.text&&w.text.trim()).sort((a,b)=>a.bbox.x0-b.bbox.x0);
+    let cur=null;
+    ws.forEach(w=>{
+      if(cur&&w.bbox.x0-cur.x1>width*0.08){cells.push(cur);cur=null;}
+      if(!cur)cur={text:w.text,x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1};
+      else{cur.text+=' '+w.text;cur.x1=w.bbox.x1;cur.y0=Math.min(cur.y0,w.bbox.y0);cur.y1=Math.max(cur.y1,w.bbox.y1);}
+    });
+    if(cur)cells.push(cur);
+  });
+  const cols={L:[],R:[]};
+  cells.forEach(c=>{(c.x0<width*0.45?cols.L:cols.R).push(c);});
+  cols.L.sort((a,b)=>a.y0-b.y0);cols.R.sort((a,b)=>a.y0-b.y0);
+  return cols;
+}
+function suuntoDur(t){const m=String(t).match(/(?:(\d+):)?(\d{1,2})\s*['’´`]\s*(\d{2})/);if(!m)return null;return Math.round((+(m[1]||0))*60+(+m[2])+(+m[3])/60);}
+function suuntoInt(t){const m=String(t).replace(/\./g,'').match(/(\d+)/);return m?+m[1]:null;}
+function suuntoDec(t){const m=String(t).match(/(\d+)[,.](\d)/);return m?parseFloat(m[1]+'.'+m[2]):null;}
+function suuntoHours(t){const s=String(t);const d=s.match(/(\d+)\s*d/),h=s.match(/(\d+)\s*h/);if(!d&&!h)return null;return (d?+d[1]*24:0)+(h?+h[1]:0);}
+const SUUNTO_LABELS=[
+  {key:'dauer_min',re:/^dauer\b/i,val:suuntoDur},
+  {key:'kcal',re:/^kalorien\b/i,val:suuntoInt},
+  {key:'puls_avg',re:/durchschn\.?\s*herzfreq/i,val:suuntoInt},
+  {key:'puls_max',re:/max\.?\s*herzfreq/i,val:suuntoInt},
+  {key:'pte',re:/^pte\b/i,val:suuntoDec},
+  {key:'erholung_h',re:/^erholungszeit/i,val:suuntoHours},
+  {key:'distanz',re:/^distanz\b/i,val:t=>{const m=String(t).match(/(\d+[,.]\d+)\s*km/);return m?m[1].replace('.',','):null;}},
+];
+const SUUNTO_TYPES=[[/laufen|trailrunning|lauf/i,'Laufen'],[/krafttraining/i,'Strength'],[/gewichtheben/i,'Weightlifting'],
+  [/radfahren|mountainbik|rad\b/i,'Radfahren'],[/crossfit|crosstraining|kreistraining/i,'CrossFit']];
+function suuntoParse(lines,width){
+  const res={};
+  const cols=suuntoCells(lines,width);
+  ['L','R'].forEach(side=>{
+    const cs=cols[side];
+    cs.forEach((c,i)=>{
+      SUUNTO_LABELS.forEach(L=>{
+        if(res[L.key]!=null||!L.re.test(c.text.trim()))return;
+        let v=null;
+        const rest=c.text.trim().replace(L.re,'').trim();
+        if(rest)v=L.val(rest);
+        if(v==null&&cs[i+1])v=L.val(cs[i+1].text);
+        if(v!=null)res[L.key]=v;
+      });
+    });
+  });
+  const full=(lines||[]).map(l=>(l.words||[]).map(w=>w.text).join(' ')).join('\n');
+  const dm=full.match(/(\d{1,2})\.(\d{1,2})\.(\d{4}),?\s*(\d{1,2}):(\d{2})/);
+  if(dm){res.date=dm[3]+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0');res.time=dm[4].padStart(2,'0')+':'+dm[5];}
+  for(const [re,t] of SUUNTO_TYPES){if(re.test(full)){res.type=t;break;}}
+  // Plausibilität
+  if(res.puls_avg!=null&&(res.puls_avg<40||res.puls_avg>220))delete res.puls_avg;
+  if(res.puls_max!=null&&(res.puls_max<60||res.puls_max>230))delete res.puls_max;
+  if(res.pte!=null&&(res.pte<0||res.pte>5))delete res.pte;
+  if(res.kcal!=null&&res.kcal>5000)delete res.kcal;
+  if(res.date){const d=new Date(res.date+'T12:00');if(isNaN(d)||+res.date.slice(5,7)>12)delete res.date;}
+  return res;
+}
+// Zwei Durchgänge vergleichen: gleiche Werte = sicher, verschiedene = prüfen
+function suuntoMerge(a,b){
+  const out={},unsure=[];
+  new Set([...Object.keys(a),...Object.keys(b)]).forEach(k=>{
+    if(a[k]!=null&&b[k]!=null&&String(a[k])!==String(b[k])){out[k]=a[k];unsure.push(k);}
+    else out[k]=a[k]??b[k];
+  });
+  return{values:out,unsure};
+}
+
+// ── SCREENSHOT → FORMULAR (Texterkennung im Browser, Tesseract.js) ──
+const TESS_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let woTessWorker=null;
+const WO_FIELDS={date:'wo-date',time:'wo-time',type:'wo-type',dauer_min:'wo-dauer',kcal:'wo-kcal',
+  puls_avg:'wo-puls-avg',puls_max:'wo-puls-max',pte:'wo-pte',erholung_h:'wo-erholung'};
+const WO_FIELD_NAMES={date:'Datum',time:'Uhrzeit',type:'Art',dauer_min:'Dauer',kcal:'kcal',puls_avg:'Ø-Puls',
+  puls_max:'Max-Puls',pte:'PTE',erholung_h:'Erholung',distanz:'Distanz'};
+function woClearMarks(){Object.values(WO_FIELDS).forEach(id=>{const el=document.getElementById(id);if(el){el.style.borderColor='';el.style.background='';}});}
+function woLoadScript(src){
+  return new Promise((res,rej)=>{
+    if(window.Tesseract)return res();
+    const sc=document.createElement('script');sc.src=src;sc.onload=()=>res();
+    sc.onerror=()=>rej(new Error('Texterkennung konnte nicht geladen werden – Internetverbindung prüfen.'));
+    document.head.appendChild(sc);
+  });
+}
+async function woGetWorker(onStatus){
+  await woLoadScript(TESS_URL);
+  if(!woTessWorker){
+    woTessWorker=await Tesseract.createWorker('deu',1,{logger:m=>{if(onStatus&&m&&m.status)onStatus(m);}});
+  }
+  return woTessWorker;
+}
+function woFileToImage(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file);const img=new Image();
+    img.onload=()=>{URL.revokeObjectURL(url);res(img);};
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Bild konnte nicht geöffnet werden'));};
+    img.src=url;
+  });
+}
+function woGrayCanvas(img,targetW){
+  const sc=Math.min(1,targetW/img.width);
+  const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+  const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);
+  const d=ctx.getImageData(0,0,c.width,c.height),px=d.data;
+  for(let i=0;i<px.length;i+=4){const g=Math.round(px[i]*0.299+px[i+1]*0.587+px[i+2]*0.114);px[i]=px[i+1]=px[i+2]=g;}
+  ctx.putImageData(d,0,0);return c;
+}
+function woLinesFromData(data){
+  if(data&&Array.isArray(data.lines)&&data.lines.length)return data.lines;
+  const words=(data&&data.words)||[];const lines=[];
+  [...words].sort((a,b)=>a.bbox.y0-b.bbox.y0).forEach(w=>{
+    const l=lines.find(l=>Math.abs(l.y-w.bbox.y0)<10);
+    if(l)l.words.push(w);else lines.push({y:w.bbox.y0,words:[w]});
+  });
+  return lines;
+}
+async function woReadScreenshots(input){
+  const files=[...(input.files||[])];if(!files.length)return;
+  const st=document.getElementById('wo-ocr-status');
+  const say=t=>{st.textContent=t;};
+  input.disabled=true;
+  try{
+    say('Texterkennung wird geladen… (beim ersten Mal ca. 10–20 Sek.)');
+    const worker=await woGetWorker(m=>{if(m.status==='loading language traineddata'&&m.progress!=null)say('Sprachdaten laden… '+Math.round(m.progress*100)+' %');});
+    const found={};const unsure=new Set();
+    for(let i=0;i<files.length;i++){
+      const img=await woFileToImage(files[i]);
+      const passes=[];
+      for(const w of [600,Math.min(img.width,1400)]){
+        say('Lese Screenshot '+(i+1)+' von '+files.length+'…');
+        const c=woGrayCanvas(img,w);
+        const {data}=await worker.recognize(c);
+        passes.push(suuntoParse(woLinesFromData(data),c.width));
+      }
+      const m=suuntoMerge(passes[0],passes[1]);
+      Object.entries(m.values).forEach(([k,v])=>{
+        if(v==null)return;
+        if(found[k]==null){found[k]=v;if(m.unsure.includes(k))unsure.add(k);}
+        else if(String(found[k])!==String(v))unsure.add(k);
+      });
+    }
+    woClearMarks();
+    const keys=Object.keys(found);
+    if(!keys.length){say('Keine Werte erkannt. Bitte einen Suunto-Screenshot (Übersicht oder Statistiken) wählen.');return;}
+    Object.entries(WO_FIELDS).forEach(([k,id])=>{
+      if(found[k]==null)return;
+      const el=document.getElementById(id);
+      if(k==='type'&&![...el.options].some(o=>o.value===found[k])){const o=document.createElement('option');o.textContent=found[k];el.appendChild(o);}
+      el.value=found[k];
+      el.style.borderColor=unsure.has(k)?'#EF9F27':'#1D9E75';
+      el.style.background=unsure.has(k)?'#FAEEDA':'#E1F5EE';
+    });
+    if(found.distanz){
+      const n=document.getElementById('wo-notizen');const txt='Distanz '+found.distanz+' km';
+      if(!n.value.includes('Distanz'))n.value=(n.value?n.value+'\n':'')+txt;
+    }
+    const names=keys.map(k=>WO_FIELD_NAMES[k]||k).join(', ');
+    say('✓ Erkannt: '+names+'.'+(unsure.size?' Orange = unsicher, bitte prüfen: '+[...unsure].map(k=>WO_FIELD_NAMES[k]||k).join(', ')+'.':' Bitte kurz prüfen und speichern.'));
+  }catch(e){console.error(e);say('Fehler: '+e.message);}
+  finally{input.disabled=false;input.value='';}
+}
+
 // ── MENGEN-PLANER ─────────────────────────────────────────────
 let planSelectedMeal='2';
 let planSelectedFoods={protein:[],fat:[],kh:[]};
+let planTraining=false, planTrainingManual=false;
+function planSetTraining(on){
+  planTraining=!!on; planTrainingManual=true; planInit();
+}
 function planGetTargets(key){
-  return mealTargets(key==='3'?'saso':'mofr');
+  return mealTargets(key==='3'?'saso':'mofr', planTraining);
 }
 function planInit(){
+  if(!planTrainingManual) planTraining=woIsTrainingToday();
+  const rb=document.getElementById('plan-rest-btn'), tb=document.getElementById('plan-train-btn');
+  if(rb&&tb){ rb.className='type-btn'+(planTraining?'':' selected-protein'); tb.className='type-btn'+(planTraining?' selected-kh':''); }
   ['2','3'].forEach(key=>{
     const t=planGetTargets(key);
     const el=document.getElementById('plan-'+key+'-label');
@@ -1502,7 +1861,7 @@ function planCalculate(){
   let tot=calcTot(results);
   if(tot.kcal>0){const sf=targets.kcal/tot.kcal;results.forEach(r=>r.grams=Math.max(5,Math.round(r.grams*sf)));}
   const ml={'2':'Mo–Fr · '+targets.meals+' Mahlzeiten/Tag','3':'Sa/So · '+targets.meals+' Mahlzeiten/Tag'};
-  const daysLabel=days>1?' · '+days+' Tage vorkochen':'';
+  const daysLabel=(planTraining?' · Trainingstag':' · Ruhetag')+(days>1?' · '+days+' Tage vorkochen':'');
   document.getElementById('plan-result-title').textContent='Dein Mahlzeit-Plan';
   document.getElementById('plan-result-sub').textContent=(ml[planSelectedMeal]||planSelectedMeal)+daysLabel+' · Max pro Mahlzeit: '+targets.kcal.toFixed(0)+' kcal · P:'+targets.p.toFixed(0)+'g · KH:'+targets.k.toFixed(0)+'g · F:'+targets.f.toFixed(0)+'g';
   window._planLastResult={results,targets,mealKey:planSelectedMeal,days,originalGrams:results.map(r=>r.grams)};
