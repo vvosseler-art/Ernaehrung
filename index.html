@@ -275,6 +275,8 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
         <div class="form-field"><label>Kohlenhydrate (g)</label><input type="number" id="set-k" placeholder="105" min="0" /></div>
         <div class="form-field"><label>Fett (g)</label><input type="number" id="set-f" placeholder="59" min="0" /></div>
         <div class="form-field"><label>Zielgewicht (kg)</label><input type="number" id="set-ziel" placeholder="65" step="0.1" /></div>
+        <div class="form-field"><label>Mahlzeiten Mo–Fr</label><input type="number" id="set-meals-week" placeholder="2" min="1" max="6" step="1" /></div>
+        <div class="form-field"><label>Mahlzeiten Sa/So</label><input type="number" id="set-meals-weekend" placeholder="3" min="1" max="6" step="1" /></div>
       </div>
       <button class="add-btn" onclick="saveSettings()">💾 Zielwerte speichern</button>
     </div>
@@ -283,6 +285,27 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
       <div class="metric"><div class="label" style="color:#185FA5;">Protein</div><div class="value" id="m-p-val" style="color:#185FA5;">— g</div><div class="sub" id="m-p-pct">—</div></div>
       <div class="metric"><div class="label" style="color:#854F0B;">Kohlenhydrate</div><div class="value" id="m-k-val" style="color:#854F0B;">— g</div><div class="sub" id="m-k-pct">—</div></div>
       <div class="metric"><div class="label" style="color:#993C1D;">Fett</div><div class="value" id="m-f-val" style="color:#993C1D;">— g</div><div class="sub" id="m-f-pct">—</div></div>
+    </div>
+
+    <!-- FESTE LEBENSMITTEL -->
+    <div class="add-form" style="margin-top:1.25rem;">
+      <h3>🥤 Feste Lebensmittel</h3>
+      <div style="font-size:12px;color:#888;margin-bottom:12px;">Was du jeden Tag gleich isst (z.B. Proteinshake, Kaffee mit Hafermilch). Wird vom Tagesziel abgezogen, der Rest wird auf deine Mahlzeiten verteilt.</div>
+      <div id="fixed-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;"></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px;">
+        <div class="form-field" style="flex:3;min-width:150px;"><label>Lebensmittel</label>
+          <select id="fixed-food" style="width:100%;padding:8px 10px;border:0.5px solid #d0d0c8;border-radius:8px;"><option value="">— Lebensmittel wählen —</option></select>
+        </div>
+        <div class="form-field" style="flex:1;min-width:70px;"><label>Menge (g/ml)</label><input type="number" id="fixed-amount" placeholder="60" min="1" style="width:100%;" /></div>
+        <div class="form-field" style="flex:1;min-width:100px;"><label>Wann</label>
+          <select id="fixed-days" style="width:100%;padding:8px 10px;border:0.5px solid #d0d0c8;border-radius:8px;">
+            <option value="mofr">Mo–Fr</option><option value="saso">Sa/So</option><option value="taeglich">Täglich</option>
+          </select>
+        </div>
+        <button class="add-btn" style="padding:8px 14px;white-space:nowrap;" onclick="addFixed()">＋</button>
+      </div>
+      <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">Sollwerte pro Mahlzeit (nach Abzug)</div>
+      <div id="fixed-meal-targets" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
   </div>
 
@@ -367,10 +390,10 @@ select { font-size: 13px; border: 0.5px solid #d0d0c8; background: #fff; color: 
 
       <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px;">
         <div>
-          <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">Mahlzeiten pro Tag</div>
+          <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:8px;">Für welche Tage?</div>
           <div style="display:flex;gap:8px;">
-            <button id="plan-meal-2" class="type-btn selected-protein" onclick="planSetMeal('2',this)" style="flex:1;min-width:100px;">2 Mahlzeiten<br><span style="font-size:10px;font-weight:400;" id="plan-2-label"></span></button>
-            <button id="plan-meal-3" class="type-btn" onclick="planSetMeal('3',this)" style="flex:1;min-width:100px;">3 Mahlzeiten<br><span style="font-size:10px;font-weight:400;" id="plan-3-label"></span></button>
+            <button id="plan-meal-2" class="type-btn selected-protein" onclick="planSetMeal('2',this)" style="flex:1;min-width:100px;"><span id="plan-2-title">Mo–Fr</span><br><span style="font-size:10px;font-weight:400;" id="plan-2-label"></span></button>
+            <button id="plan-meal-3" class="type-btn" onclick="planSetMeal('3',this)" style="flex:1;min-width:100px;"><span id="plan-3-title">Sa/So</span><br><span style="font-size:10px;font-weight:400;" id="plan-3-label"></span></button>
           </div>
         </div>
         <div class="form-field" style="min-width:120px;">
@@ -658,7 +681,7 @@ const DEFAULT_FOODS = [
   {id:18,name:'Banane',kcal:93,p:1,k:20,f:0,g:200,type:'kh'}
 ];
 
-let db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[] };
+let db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[], fixed:[] };
 let nextFoodId = 200;
 let selectedType = null;
 let charts = {};
@@ -667,7 +690,7 @@ let dataLoaded = false;
 
 // Keys that are personal (per user) vs shared (both users)
 const SHARED_KEYS = ['foods', 'recipes'];
-const PERSONAL_KEYS = ['weight', 'mass', 'score', 'settings'];
+const PERSONAL_KEYS = ['weight', 'mass', 'score', 'settings', 'fixed'];
 
 function userKey(key) {
   return SHARED_KEYS.includes(key) ? key : currentUser + '_' + key;
@@ -709,7 +732,7 @@ function logout() {
   if (!confirm('Abmelden?')) return;
   session = null;
   try { localStorage.removeItem(AUTH_STORE); } catch(e) {}
-  db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[] };
+  db = { weight:[], mass:[], score:[], foods:[], settings:{...DEFAULT_SETTINGS}, recipes:[], fixed:[] };
   showLogin();
 }
 
@@ -734,9 +757,10 @@ async function save(key) {
 async function loadAll() {
   setDbStatus('saving', 'Lade Daten…');
   try {
-    const [weight, mass, score, foods, settings, recipes] = await Promise.all([
+    const [weight, mass, score, foods, settings, recipes, fixed] = await Promise.all([
       sbGet(userKey('weight')), sbGet(userKey('mass')), sbGet(userKey('score')),
-      sbGet(userKey('foods')), sbGet(userKey('settings')), sbGet(userKey('recipes'))
+      sbGet(userKey('foods')), sbGet(userKey('settings')), sbGet(userKey('recipes')),
+      sbGet(userKey('fixed'))
     ]);
     if (weight)   db.weight   = weight;
     if (mass)     db.mass     = mass;
@@ -745,6 +769,7 @@ async function loadAll() {
     if (settings) db.settings = {...DEFAULT_SETTINGS, ...settings};
     db.settings.kcal = calcKcal(db.settings.p, db.settings.k, db.settings.f);
     if (recipes)  db.recipes  = recipes;
+    if (Array.isArray(fixed)) db.fixed = fixed;
     if (!db.foods.length)   db.foods   = JSON.parse(JSON.stringify(DEFAULT_FOODS));
     if (!db.recipes.length) db.recipes = JSON.parse(JSON.stringify(DEFAULT_RECIPES));
     dataLoaded = true;
@@ -766,6 +791,7 @@ function renderAll() {
   renderScoreTable();
   renderFoods();
   renderMacros();
+  renderFixed();
   renderSavedRecipes();
   rcPopulateFoodSelect();
   rcRenderIngredients();
@@ -1030,7 +1056,10 @@ async function saveSettings(){
   s.f=num('set-f')??s.f;
   s.kcal=calcKcal(s.p,s.k,s.f);
   s.ziel=num('set-ziel')??s.ziel;
-  await save('settings');renderMacros();updateDashboard();showToast('Zielwerte gespeichert ✓');
+  const mw=num('set-meals-week'), me=num('set-meals-weekend');
+  if(mw&&mw>=1)s.mealsWeek=Math.round(mw);
+  if(me&&me>=1)s.mealsWeekend=Math.round(me);
+  await save('settings');renderMacros();renderFixed();planInit();updateDashboard();showToast('Zielwerte gespeichert ✓');
 }
 function renderMacros(){
   const s=db.settings;
@@ -1044,6 +1073,8 @@ function renderMacros(){
   document.getElementById('set-kcal').value=s.kcal; document.getElementById('set-p').value=s.p;
   document.getElementById('set-k').value=s.k; document.getElementById('set-f').value=s.f;
   document.getElementById('set-ziel').value=s.ziel;
+  document.getElementById('set-meals-week').value=s.mealsWeek||2;
+  document.getElementById('set-meals-weekend').value=s.mealsWeekend||3;
   document.getElementById('topbar-sub').textContent='Zielgewicht: '+s.ziel+' kg · '+s.kcal+' kcal/Tag';
 }
 
@@ -1082,6 +1113,7 @@ async function deleteFood(id){
   db.foods=db.foods.filter(f=>f.id!==id);await save('foods');renderFoods();updateDashboard();rcPopulateFoodSelect();showToast(item.name+' entfernt');
 }
 function renderFoods(){
+  if(typeof renderFixed==='function')renderFixed();
   const filter=document.getElementById('foodFilter').value;
   const groups=filter==='all'?['protein','fat','kh']:[filter];
   const container=document.getElementById('foodList');container.innerHTML='';let total=0;
@@ -1317,19 +1349,100 @@ function rcUpdatePortions() {
   rcRenderIngredients();
 }
 
+// ── FESTE LEBENSMITTEL ───────────────────────────────────────
+// Feste Lebensmittel (z.B. Shake Mo–Fr) werden vom Tagesziel abgezogen,
+// der Rest wird auf die Mahlzeiten verteilt (wie Anamnese im Excel).
+const FIXED_DAYS={mofr:'Mo–Fr',saso:'Sa/So',taeglich:'Täglich'};
+function fixedMacros(item){
+  const food=db.foods.find(f=>f.id===item.foodId);
+  if(!food)return null;
+  const fac=(parseFloat(item.amount)||0)/100;
+  return{food,kcal:food.kcal*fac,p:food.p*fac,k:food.k*fac,f:food.f*fac};
+}
+function fixedTotals(dayType){
+  const t={kcal:0,p:0,k:0,f:0};
+  (db.fixed||[]).forEach(item=>{
+    if(item.days!=='taeglich'&&item.days!==dayType)return;
+    const m=fixedMacros(item);if(!m)return;
+    t.kcal+=m.kcal;t.p+=m.p;t.k+=m.k;t.f+=m.f;
+  });
+  return t;
+}
+function mealTargets(dayType){
+  const s=db.settings;
+  const n=dayType==='saso'?(parseInt(s.mealsWeekend)||3):(parseInt(s.mealsWeek)||2);
+  const fx=fixedTotals(dayType);
+  const p=(s.p-fx.p)/n, k=(s.k-fx.k)/n, f=(s.f-fx.f)/n;
+  return{kcal:calcKcal(s.p,s.k,s.f)/n-fx.kcal/n,p,k,f,meals:n,fixed:fx};
+}
+function renderFixed(){
+  const sel=document.getElementById('fixed-food');
+  if(sel){
+    const cur=sel.value;
+    sel.innerHTML='<option value="">— Lebensmittel wählen —</option>'+
+      [...db.foods].sort((a,b)=>a.name.localeCompare(b.name,'de')).map(f=>`<option value="${f.id}">${f.name} (${f.kcal} kcal)</option>`).join('');
+    sel.value=cur;
+  }
+  const list=document.getElementById('fixed-list');
+  if(list){
+    const items=db.fixed||[];
+    list.innerHTML=items.length?items.map((item,i)=>{
+      const m=fixedMacros(item);
+      const name=m?m.food.name:'(Lebensmittel gelöscht)';
+      const info=m?`${m.kcal.toFixed(0)} kcal · P:${m.p.toFixed(1)}g · KH:${m.k.toFixed(1)}g · F:${m.f.toFixed(1)}g`:'';
+      return`<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fff;border:0.5px solid #e0e0d8;border-radius:8px;">
+        <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;">${name} · ${item.amount} g</div>
+        <div style="font-size:11px;color:#888;">${FIXED_DAYS[item.days]||item.days} · ${info}</div></div>
+        <button class="btn-sm" onclick="deleteFixed(${i})" title="Entfernen">✕</button></div>`;
+    }).join(''):'<div style="font-size:13px;color:#aaa;">Noch keine festen Lebensmittel.</div>';
+  }
+  const box=document.getElementById('fixed-meal-targets');
+  if(box){
+    box.innerHTML=[['mofr','Mo–Fr'],['saso','Sa/So']].map(([dt,label])=>{
+      const t=mealTargets(dt);
+      const warn=(t.kcal<=0||t.p<0||t.k<0||t.f<0)?'<div style="font-size:11px;color:#D85A30;">Achtung: feste Lebensmittel übersteigen dein Tagesziel.</div>':'';
+      const fxTxt=t.fixed.kcal>0?`Fest: ${t.fixed.kcal.toFixed(0)} kcal · P:${t.fixed.p.toFixed(0)}g`:'Keine festen Lebensmittel';
+      return`<div style="padding:10px;background:#f0f0ea;border-radius:8px;">
+        <div style="font-size:13px;font-weight:600;">${label} · ${t.meals} Mahlzeiten</div>
+        <div style="font-size:14px;margin-top:2px;"><b>${t.kcal.toFixed(0)} kcal</b> · <span style="color:#185FA5;">P ${t.p.toFixed(1)} g</span> · <span style="color:#854F0B;">KH ${t.k.toFixed(1)} g</span> · <span style="color:#993C1D;">F ${t.f.toFixed(1)} g</span></div>
+        <div style="font-size:11px;color:#888;">${fxTxt}</div>${warn}</div>`;
+    }).join('');
+  }
+}
+async function addFixed(){
+  const foodId=parseInt(document.getElementById('fixed-food').value);
+  const amount=parseFloat(document.getElementById('fixed-amount').value);
+  const days=document.getElementById('fixed-days').value;
+  if(!foodId){showToast('Bitte Lebensmittel wählen');return;}
+  if(!(amount>0)){showToast('Bitte Menge eingeben');return;}
+  if(!db.fixed)db.fixed=[];
+  db.fixed.push({foodId,amount,days});
+  await save('fixed');
+  document.getElementById('fixed-amount').value='';
+  renderFixed();planInit();showToast('Festes Lebensmittel hinzugefügt ✓');
+}
+async function deleteFixed(idx){
+  const item=(db.fixed||[])[idx];if(!item)return;
+  const m=fixedMacros(item);
+  if(!confirm('"'+(m?m.food.name:'Eintrag')+'" aus den festen Lebensmitteln entfernen?'))return;
+  db.fixed.splice(idx,1);
+  await save('fixed');
+  renderFixed();planInit();showToast('Entfernt');
+}
+
 // ── MENGEN-PLANER ─────────────────────────────────────────────
 let planSelectedMeal='2';
 let planSelectedFoods={protein:[],fat:[],kh:[]};
 function planGetTargets(key){
-  const s=db.settings;
-  const n=parseInt(key)||2;
-  return{kcal:s.kcal/n,p:s.p/n,k:s.k/n,f:s.f/n,meals:n};
+  return mealTargets(key==='3'?'saso':'mofr');
 }
 function planInit(){
   ['2','3'].forEach(key=>{
     const t=planGetTargets(key);
     const el=document.getElementById('plan-'+key+'-label');
-    if(el)el.textContent=t.kcal.toFixed(0)+' kcal · P:'+t.p.toFixed(0)+'g · KH:'+t.k.toFixed(0)+'g · F:'+t.f.toFixed(0)+'g';
+    if(el)el.textContent=t.meals+' Mahlz. · '+t.kcal.toFixed(0)+' kcal · P:'+t.p.toFixed(0)+'g · KH:'+t.k.toFixed(0)+'g · F:'+t.f.toFixed(0)+'g';
+    const tt=document.getElementById('plan-'+key+'-title');
+    if(tt)tt.textContent=key==='3'?'Sa/So':'Mo–Fr';
   });
   planRenderFoodGroups();
 }
@@ -1367,6 +1480,7 @@ function planRenderFoodGroups(){
 }
 function planCalculate(){
   const targets=planGetTargets(planSelectedMeal);
+  if(!(targets.kcal>0)){showToast('Feste Lebensmittel übersteigen dein Tagesziel');return;}
   const sel=planSelectedFoods;
   const days=parseInt(document.getElementById('plan-days').value)||1;
   if(![...sel.protein,...sel.fat,...sel.kh].length){showToast('Bitte mindestens eine Zutat wählen');return;}
@@ -1387,7 +1501,7 @@ function planCalculate(){
   const calcTot=(res)=>{let k=0,p=0,kh=0,f=0;res.forEach(r=>{const fac=r.grams/100;k+=r.food.kcal*fac;p+=r.food.p*fac;kh+=r.food.k*fac;f+=r.food.f*fac;});return{kcal:k,p,k:kh,f};};
   let tot=calcTot(results);
   if(tot.kcal>0){const sf=targets.kcal/tot.kcal;results.forEach(r=>r.grams=Math.max(5,Math.round(r.grams*sf)));}
-  const ml={'2':'2 Mahlzeiten/Tag','3':'3 Mahlzeiten/Tag'};
+  const ml={'2':'Mo–Fr · '+targets.meals+' Mahlzeiten/Tag','3':'Sa/So · '+targets.meals+' Mahlzeiten/Tag'};
   const daysLabel=days>1?' · '+days+' Tage vorkochen':'';
   document.getElementById('plan-result-title').textContent='Dein Mahlzeit-Plan';
   document.getElementById('plan-result-sub').textContent=(ml[planSelectedMeal]||planSelectedMeal)+daysLabel+' · Max pro Mahlzeit: '+targets.kcal.toFixed(0)+' kcal · P:'+targets.p.toFixed(0)+'g · KH:'+targets.k.toFixed(0)+'g · F:'+targets.f.toFixed(0)+'g';
